@@ -1,0 +1,1846 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Make N Problem Generator</title>
+  <style>
+    :root {
+      --primary: #2563EB;
+      --primary-hover: #1D4ED8;
+      --bg: #F1F5F9;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #CBD5E1;
+      --success: #059669;
+      --success-bg: #D1FAE5;
+      --error: #DC2626;
+      --error-bg: #FEE2E2;
+      --warn-bg: #FEF3C7;
+      --warn-text: #92400E;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 1.25rem 1rem 2.5rem;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    h1 { text-align: center; color: var(--primary); font-size: 1.65rem; margin-bottom: 0.9rem; }
+
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 1.35rem;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+      margin-bottom: 1.15rem;
+    }
+
+    .status-bar {
+      text-align: center;
+      font-size: 0.9rem;
+      margin-bottom: 0.9rem;
+      color: var(--muted);
+    }
+    .status-bar.err { color: var(--error); font-weight: bold; }
+
+    .file-loader {
+      display: none;
+      text-align: center;
+      margin-bottom: 1rem;
+      padding: 1rem;
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      background: #FFFFFF;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem 1.2rem;
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 0.3rem; }
+    .form-group label { font-size: 0.85rem; font-weight: bold; color: #334155; }
+    select, input[type="range"] {
+      padding: 0.48rem;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.95rem;
+      background: #FFFFFF;
+    }
+
+    .pool-info {
+      text-align: center;
+      margin: 1rem 0 0.7rem;
+      font-weight: bold;
+      color: var(--primary);
+      font-size: 1rem;
+    }
+
+    .btn-row { display: flex; justify-content: center; gap: 0.55rem; flex-wrap: wrap; }
+    .btn {
+      background: var(--primary);
+      color: #FFFFFF;
+      border: none;
+      padding: 0.58rem 1.25rem;
+      font-size: 0.93rem;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn:disabled { background: #94A3B8; cursor: not-allowed; }
+    .btn-sm { padding: 0.38rem 0.78rem; font-size: 0.82rem; border-radius: 6px; }
+    .btn-dark { background: #334155; }
+    .btn-dark:hover:not(:disabled) { background: #1E293B; }
+    .btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+    .btn-outline:hover:not(:disabled) { background: #EFF6FF; }
+    .btn-outline.btn-sm { border-width: 1.5px; }
+    .btn-danger-outline { background: transparent; border: 1.5px solid var(--error); color: var(--error); }
+    .btn-danger-outline:hover:not(:disabled) { background: var(--error-bg); }
+
+    /* プレイレイアウト */
+    .play-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.05fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 820px) { .play-grid { grid-template-columns: 1fr; } }
+
+    .target-box { text-align: center; margin-bottom: 0.45rem; }
+    .target-label { font-size: 0.85rem; color: var(--muted); }
+    .target-num { font-size: 2.8rem; font-weight: 800; color: var(--primary); line-height: 1.1; }
+
+    .rule-badge {
+      display: inline-block;
+      margin-top: 0.3rem;
+      padding: 0.2rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: bold;
+      background: #E2E8F0;
+      color: #334155;
+    }
+
+    .digits-row {
+      display: flex;
+      justify-content: center;
+      gap: 0.6rem;
+      margin: 0.85rem 0;
+      flex-wrap: wrap;
+    }
+    .digit-chip {
+      min-width: 56px;
+      height: 56px;
+      padding: 0 0.55rem;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: #F8FAFC;
+      font-size: 1.85rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.15s, border-color 0.15s;
+    }
+    .digit-chip.used { opacity: 0.28; border-style: dashed; }
+
+    /* 解答入力電卓 */
+    .calculator {
+      background: #E2E8F0;
+      padding: 0.9rem;
+      border-radius: 12px;
+    }
+    .calc-title {
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #334155;
+      margin-bottom: 0.45rem;
+    }
+    .expr-input {
+      width: 100%;
+      padding: 0.65rem 0.8rem;
+      font-size: 1.25rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      text-align: right;
+      border: 2px solid #94A3B8;
+      border-radius: 8px;
+      background: #FFFFFF;
+      margin-bottom: 0.4rem;
+    }
+    .expr-input:focus { outline: none; border-color: var(--primary); }
+
+    /* 解答入力即時プレビュー */
+    .preview-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.45rem;
+    }
+    .expr-preview {
+      flex: 1;
+      min-height: 2.05rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 7px;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.95rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      color: #64748B;
+    }
+    .expr-preview.preview {
+      color: #1E40AF;
+      background: #EFF6FF;
+      border-color: #93C5FD;
+    }
+    .expr-preview.pending {
+      color: #64748B;
+      background: #F8FAFC;
+      border-color: #CBD5E1;
+      font-family: sans-serif;
+      font-size: 0.78rem;
+      font-weight: normal;
+    }
+    .expr-preview.off {
+      color: #94A3B8;
+      background: #F1F5F9;
+      border-style: dashed;
+      font-family: sans-serif;
+      font-size: 0.78rem;
+      font-weight: normal;
+    }
+    .preview-toggle {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .calc-guide {
+      font-size: 0.75rem;
+      color: #475569;
+      margin-bottom: 0.6rem;
+      line-height: 1.4;
+    }
+
+    .calc-pad {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.4rem;
+    }
+    .calc-btn {
+      padding: 0.62rem 0.15rem;
+      font-size: 1rem;
+      font-weight: bold;
+      border-radius: 7px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      cursor: pointer;
+      user-select: none;
+    }
+    .calc-btn:hover:not(:disabled) { background: #F8FAFC; }
+    .calc-btn:active:not(:disabled) { transform: translateY(1px); }
+    .calc-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+    .calc-btn.op { background: #DBEAFE; color: #1E40AF; border-color: #BFDBFE; }
+    .calc-btn.ext { background: #EDE9FE; color: #5B21B6; border-color: #DDD6FE; }
+    .calc-btn.act { background: #334155; color: #FFFFFF; border-color: #334155; }
+    .calc-btn.num { background: #FFFFFF; color: #0F172A; font-size: 1.12rem; border: 1.5px solid #64748B; }
+    .calc-btn.ans-btn { background: #FEF3C7; color: #92400E; border-color: #FCD34D; font-size: 0.92rem; }
+    .calc-btn.span-2 { grid-column: span 2; }
+    .calc-btn.submit {
+      grid-column: 1 / -1;
+      background: var(--success);
+      color: #FFFFFF;
+      border-color: var(--success);
+      padding: 0.78rem;
+      font-size: 1.05rem;
+      margin-top: 0.15rem;
+    }
+    .calc-btn.submit:hover { background: #047857; }
+    .calc-btn.eq-btn {
+      grid-column: span 2;
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+    .calc-btn.eq-btn:hover { background: var(--primary-hover); }
+
+    /* 判定・ヒント・解答 */
+    .result-box {
+      display: none;
+      padding: 0.8rem 0.95rem;
+      border-radius: 8px;
+      font-weight: bold;
+      margin-top: 0.9rem;
+      text-align: center;
+    }
+    .result-box.ok { display: block; background: var(--success-bg); color: #065F46; border: 2px solid #34D399; }
+    .result-box.ng { display: block; background: var(--error-bg); color: #991B1B; border: 2px solid #F87171; }
+
+    .hint-box {
+      display: none;
+      margin-top: 0.9rem;
+      padding: 0.8rem 0.95rem;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      line-height: 1.65;
+    }
+
+    .solutions-box {
+      display: none;
+      margin-top: 0.9rem;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .sol-group-title {
+      font-size: 0.8rem;
+      font-weight: bold;
+      color: var(--muted);
+      margin: 0.45rem 0 0.2rem;
+    }
+    .sol-group-title:first-child { margin-top: 0; }
+    .sol-item {
+      padding: 0.4rem 0.55rem;
+      border-radius: 6px;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      margin-bottom: 0.3rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.98rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .sol-meta { font-size: 0.72rem; color: var(--muted); font-family: sans-serif; }
+
+    /* 思考ツール（自由計算電卓 & メモ欄） */
+    .tools-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .tools-header h2 {
+      font-size: 1.05rem;
+      color: #1E293B;
+    }
+    .tools-body {
+      margin-top: 0.9rem;
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 1.25rem;
+      align-items: stretch;
+    }
+    .tools-body.collapsed { display: none; }
+    @media (max-width: 820px) { .tools-body { grid-template-columns: 1fr; } }
+
+    .scratch-result {
+      min-height: 2.35rem;
+      padding: 0.4rem 0.7rem;
+      margin-bottom: 0.55rem;
+      border-radius: 7px;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 1.02rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      color: #475569;
+    }
+    .scratch-result.preview { color: #1E40AF; background: #EFF6FF; border-color: #93C5FD; }
+    .scratch-result.pending {
+      color: #64748B;
+      background: #F8FAFC;
+      border-color: #CBD5E1;
+      font-family: sans-serif;
+      font-size: 0.84rem;
+      font-weight: normal;
+    }
+    .scratch-result.ok { color: #065F46; background: #ECFDF5; border-color: #6EE7B7; }
+    .scratch-result.ng { color: #991B1B; background: #FEF2F2; border-color: #FCA5A5; font-family: sans-serif; font-size: 0.86rem; }
+
+    .res-badge {
+      flex-shrink: 0;
+      font-family: sans-serif;
+      font-size: 0.68rem;
+      font-weight: bold;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      background: #E2E8F0;
+      color: #475569;
+    }
+    .scratch-result.preview .res-badge,
+    .expr-preview.preview .res-badge { background: #DBEAFE; color: #1E40AF; }
+    .scratch-result.ok .res-badge { background: #D1FAE5; color: #065F46; }
+    .scratch-result.ng .res-badge { background: #FEE2E2; color: #991B1B; }
+
+    .res-val {
+      flex: 1;
+      text-align: right;
+      word-break: break-all;
+    }
+
+    .scratch-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-top: 0.6rem;
+    }
+    .inline-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.8rem;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .scratch-history {
+      margin-top: 0.6rem;
+      max-height: 112px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .hist-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      padding: 0.25rem 0.5rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+    }
+    .hist-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #1E293B;
+    }
+    .hist-btn {
+      flex-shrink: 0;
+      border: 1px solid #94A3B8;
+      background: #F8FAFC;
+      color: #334155;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      padding: 0.14rem 0.4rem;
+      cursor: pointer;
+    }
+    .hist-btn:hover { background: #E2E8F0; }
+
+    .memo-panel {
+      display: flex;
+      flex-direction: column;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.9rem;
+    }
+    .memo-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .memo-area {
+      flex: 1;
+      min-height: 290px;
+      width: 100%;
+      padding: 0.75rem;
+      border: 2px solid #94A3B8;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.95rem;
+      line-height: 1.55;
+      resize: vertical;
+      background: #FFFFFF;
+    }
+    .memo-area:focus { outline: none; border-color: var(--primary); }
+    .memo-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.6rem;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Make N Problem Generator</h1>
+  <div id="status-bar" class="status-bar">problems.json を読み込み中...</div>
+
+  <div id="file-loader" class="file-loader">
+    <p style="margin-bottom:0.6rem; font-size:0.9rem;">ローカルサーバーなしで開いた場合は、下のボタンから <strong>problems.json</strong> を選択してください。</p>
+    <input type="file" id="json-file-input" accept=".json">
+  </div>
+
+  <!-- 設定カード -->
+  <div class="card" id="settings-card">
+    <div class="settings-grid">
+      <div class="form-group">
+        <label for="target-filter">目標数 (T)</label>
+        <select id="target-filter"><option value="any">すべて</option></select>
+      </div>
+
+      <div class="form-group">
+        <label for="allowed-rule">許可する演算ルール</label>
+        <select id="allowed-rule">
+          <option value="all">すべて（四則 + 累乗系 + 場合の数系）</option>
+          <option value="pow">四則 + 累乗系</option>
+          <option value="comb">四則 + 場合の数系</option>
+          <option value="basic">四則のみ</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="max-sols">有効解法数の上限</label>
+        <select id="max-sols">
+          <option value="1">1通りのみ（超厳選）</option>
+          <option value="2" selected>2通り以下</option>
+          <option value="3">3通り以下</option>
+          <option value="5">5通り以下</option>
+          <option value="999">制限なし</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="ext-filter">必須拡張度フィルタ</label>
+        <select id="ext-filter">
+          <option value="any">指定なし</option>
+          <option value="ext_required">拡張演算が必須（四則不可）</option>
+          <option value="basic_only">四則のみで解ける</option>
+          <option value="pow_only">累乗系のみ必須</option>
+          <option value="comb_only">場合の数系のみ必須</option>
+          <option value="both_required">両方必須</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="pick-mode">出題順・抽出方法</label>
+        <select id="pick-mode">
+          <option value="top_random">スコア上位からランダム</option>
+          <option value="ranked">スコア最高順に出題</option>
+          <option value="random">条件内から完全ランダム</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="hint-mode">拡張度の初期表示</label>
+        <select id="hint-mode">
+          <option value="hide">非表示（ノーヒント）</option>
+          <option value="allowed">許可ルールのみ表示</option>
+          <option value="required">必須拡張度を表示</option>
+          <option value="on_hint">ヒントで開示</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="pct-group" style="grid-column: 1 / -1;">
+        <label for="difficulty">上位何%から抽出するか: <span id="diff-val" style="color:var(--primary);">上位 50%</span></label>
+        <input type="range" id="difficulty" min="5" max="100" step="5" value="50">
+      </div>
+    </div>
+
+    <div class="pool-info" id="pool-info">条件に一致する問題: - 問</div>
+    <div class="btn-row">
+      <button class="btn" id="generate-btn" disabled>出題する</button>
+    </div>
+  </div>
+
+  <!-- プレイカード -->
+  <div class="card" id="play-card" style="display:none;">
+    <div class="play-grid">
+      <!-- 左：問題・ヒント・解答 -->
+      <div>
+        <div class="target-box">
+          <div class="target-label">目標数</div>
+          <div class="target-num" id="q-target">-</div>
+          <div id="q-rule-badge" class="rule-badge"></div>
+        </div>
+
+        <div class="digits-row" id="q-digits"></div>
+
+        <div class="btn-row" style="margin-top:0.75rem;">
+          <button class="btn btn-outline" id="hint-btn">ヒントを見る</button>
+          <button class="btn btn-dark" id="answer-btn">解答一覧を見る</button>
+          <button class="btn" id="next-btn">次の問題へ</button>
+          <button class="btn btn-outline" id="back-btn">設定へ戻る</button>
+        </div>
+
+        <div id="result-box" class="result-box"></div>
+        <div id="hint-box" class="hint-box"></div>
+        <div id="solutions-box" class="solutions-box"></div>
+      </div>
+
+      <!-- 右：解答入力パッド -->
+      <div class="calculator">
+        <div class="calc-title">解答入力（問題の数字を1回ずつ使用）</div>
+        <input type="text" id="expr-input" class="expr-input" placeholder="式を入力（例: ((9-7)H13)C13）" autocomplete="off">
+        <div class="preview-row">
+          <div id="expr-preview" class="expr-preview">
+            <span id="expr-preview-badge" class="res-badge" style="display:none;"></span>
+            <span id="expr-preview-val" class="res-val">式を入力すると結果を即時表示</span>
+          </div>
+          <label class="inline-check preview-toggle">
+            <input type="checkbox" id="expr-preview-toggle" checked>
+            即時表示
+          </label>
+        </div>
+        <div class="calc-guide">
+          乗根: <code>2rt9</code> (=3) / 対数: <code>log(2,8)</code> (=3) / 場合の数: <code>5P5</code>, <code>14C13</code>, <code>2H13</code><br>
+          キーボード入力可（* と / は × と ÷ でも可）
+        </div>
+        <div class="calc-pad" id="calc-pad"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 思考ツールカード：自由計算電卓 & メモ欄 -->
+  <div class="card" id="tools-card">
+    <div class="tools-header">
+      <h2>思考ツール（自由計算電卓 ＆ メモ欄）</h2>
+      <button class="btn btn-outline btn-sm" id="toggle-tools-btn">折りたたむ</button>
+    </div>
+
+    <div class="tools-body" id="tools-body">
+      <!-- 自由計算電卓 -->
+      <div class="calculator">
+        <div class="calc-title">自由計算電卓（制限なし・即時プレビュー対応）</div>
+        <input type="text" id="scratch-input" class="expr-input" placeholder="例: 5P5 / (1/3+1/4) / 3rt(-8)" autocomplete="off">
+        <div id="scratch-result" class="scratch-result">
+          <span id="scratch-res-badge" class="res-badge" style="display:none;"></span>
+          <span id="scratch-res-val" class="res-val">計算結果がここに即時表示されます</span>
+        </div>
+        <div class="calc-pad" id="scratch-pad"></div>
+
+        <div class="scratch-actions">
+          <button class="btn btn-sm" id="memo-append-eq-btn" disabled>式=値をメモへ</button>
+          <button class="btn btn-outline btn-sm" id="memo-append-val-btn" disabled>値のみメモへ</button>
+          <label class="inline-check">
+            <input type="checkbox" id="scratch-auto-memo">
+            計算時に自動追記
+          </label>
+        </div>
+
+        <div id="scratch-history" class="scratch-history"></div>
+      </div>
+
+      <!-- メモ欄 -->
+      <div class="memo-panel">
+        <div class="memo-top">
+          <span class="calc-title" style="margin-bottom:0;">メモ欄（自動保存）</span>
+          <button class="btn btn-outline btn-sm" id="memo-insert-prob-btn" disabled>問題情報を挿入</button>
+        </div>
+        <textarea id="memo-area" class="memo-area" placeholder="思いついた途中計算や候補を自由にメモできます。&#10;左の電卓の「式=値をメモへ」「値のみメモへ」で結果をそのまま追記できます。"></textarea>
+        <div class="memo-footer">
+          <label class="inline-check">
+            <input type="checkbox" id="clear-memo-on-next">
+            次の問題でメモを消去
+          </label>
+          <div style="display:flex; gap:0.45rem;">
+            <button class="btn btn-outline btn-sm" id="memo-copy-btn">コピー</button>
+            <button class="btn btn-danger-outline btn-sm" id="memo-clear-btn">メモを消去</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ==========================================
+// 共通の数学関数・カーソル補助
+// ==========================================
+function isNearInt(x) {
+  return Number.isFinite(x) && Math.abs(x - Math.round(x)) < 1e-9;
+}
+
+function gcdNum(a, b) {
+  a = Math.abs(a); b = Math.abs(b);
+  while (b !== 0) { const t = a % b; a = b; b = t; }
+  return a;
+}
+
+function safePow(a, b) {
+  if (Math.abs(a) < 1e-12) {
+    if (b > 1e-12) return 0;
+    throw new Error('0の0乗または負乗は定義されません');
+  }
+  if (a < 0) {
+    let found = null;
+    for (let q = 1; q <= 64; q++) {
+      const p = Math.round(b * q);
+      if (Math.abs(b * q - p) < 1e-9 && gcdNum(p, q) === 1) {
+        found = { p, q };
+        break;
+      }
+    }
+    if (!found || found.q % 2 === 0) {
+      throw new Error('負の数の偶数乗根・無理数乗は実数になりません');
+    }
+    const mag = Math.pow(-a, b);
+    const val = (Math.abs(found.p) % 2 === 1) ? -mag : mag;
+    if (!Number.isFinite(val)) throw new Error('計算値が大きすぎます');
+    return val;
+  }
+  const val = Math.pow(a, b);
+  if (!Number.isFinite(val)) throw new Error('計算値が大きすぎます');
+  return val;
+}
+
+function calcPerm(nVal, rVal) {
+  if (!isNearInt(nVal) || !isNearInt(rVal)) throw new Error('Pの引数は整数のみです');
+  const n = Math.round(nVal), r = Math.round(rVal);
+  if (n < 0 || r < 0 || r > n) throw new Error('Pの定義域は 0 <= r <= n です');
+  let res = 1;
+  for (let i = 0; i < r; i++) {
+    res *= (n - i);
+    if (!Number.isFinite(res) || res > 1e15) throw new Error('Pの値が大きすぎます');
+  }
+  return res;
+}
+
+function calcComb(nVal, rVal) {
+  if (!isNearInt(nVal) || !isNearInt(rVal)) throw new Error('Cの引数は整数のみです');
+  const n = Math.round(nVal), r = Math.round(rVal);
+  if (n < 0 || r < 0 || r > n) throw new Error('Cの定義域は 0 <= r <= n です');
+  const k = Math.min(r, n - r);
+  let res = 1;
+  for (let i = 1; i <= k; i++) {
+    res = (res * (n - i + 1)) / i;
+    if (!Number.isFinite(res) || res > 1e15) throw new Error('Cの値が大きすぎます');
+  }
+  return Math.round(res);
+}
+
+function calcHom(nVal, rVal) {
+  if (!isNearInt(nVal) || !isNearInt(rVal)) throw new Error('Hの引数は整数のみです');
+  const n = Math.round(nVal), r = Math.round(rVal);
+  if (n < 1 || r < 0) throw new Error('Hの定義域は n >= 1, r >= 0 です');
+  return calcComb(n + r - 1, r);
+}
+
+function normalizeSymbols(raw) {
+  return raw
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/−/g, '-')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .replace(/，/g, ',')
+    .replace(/．/g, '.')
+    .replace(/\s+/g, '');
+}
+
+function insertAtCursor(el, text) {
+  const start = el.selectionStart ?? el.value.length;
+  const end = el.selectionEnd ?? el.value.length;
+  el.value = el.value.slice(0, start) + text + el.value.slice(end);
+  const next = start + text.length;
+  el.focus();
+  el.setSelectionRange(next, next);
+}
+
+function backspaceAtCursor(el) {
+  const start = el.selectionStart ?? el.value.length;
+  const end = el.selectionEnd ?? el.value.length;
+  if (start !== end) {
+    el.value = el.value.slice(0, start) + el.value.slice(end);
+    el.focus();
+    el.setSelectionRange(start, start);
+    return;
+  }
+  if (start === 0) {
+    el.focus();
+    return;
+  }
+  const before = el.value.slice(0, start);
+  let delLen = 1;
+  if (before.endsWith('log(')) delLen = 4;
+  else if (before.toLowerCase().endsWith('ans')) delLen = 3;
+  else if (before.endsWith('rt')) delLen = 2;
+  const next = start - delLen;
+  el.value = el.value.slice(0, next) + el.value.slice(start);
+  el.focus();
+  el.setSelectionRange(next, next);
+}
+
+// ==========================================
+// 解答判定用パーサー（パズル規則に厳格準拠）
+// ==========================================
+function tokenizeExpr(raw) {
+  const s = normalizeSymbols(raw);
+  const tokens = [];
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if (ch >= '0' && ch <= '9') {
+      let j = i;
+      while (j < s.length && s[j] >= '0' && s[j] <= '9') j++;
+      tokens.push({ type: 'NUM', val: parseInt(s.slice(i, j), 10) });
+      i = j;
+    } else if (s.startsWith('log', i)) {
+      tokens.push({ type: 'LOG' });
+      i += 3;
+    } else if (s.startsWith('rt', i)) {
+      tokens.push({ type: 'OP', val: 'rt' });
+      i += 2;
+    } else if ('+-*/^PCH'.includes(ch)) {
+      tokens.push({ type: 'OP', val: ch });
+      i++;
+    } else if (ch === '(' || ch === ')' || ch === ',') {
+      tokens.push({ type: ch });
+      i++;
+    } else {
+      throw new Error(`使えない文字が含まれています: "${ch}"`);
+    }
+  }
+  return tokens;
+}
+
+function evaluateExpression(raw, allowedMode) {
+  const tokens = tokenizeExpr(raw);
+  if (tokens.length === 0) throw new Error('式を入力してください');
+
+  const usedNums = tokens.filter(t => t.type === 'NUM').map(t => t.val);
+  const usedOps = [];
+  let pos = 0;
+
+  const peek = () => tokens[pos] || null;
+  const consume = () => tokens[pos++];
+
+  function checkOpAllowed(op) {
+    usedOps.push(op);
+    if ((op === '^' || op === 'rt' || op === 'log') && (allowedMode === 'basic' || allowedMode === 'comb')) {
+      throw new Error(`現在のルールでは累乗系 (${op}) は使用できません`);
+    }
+    if ((op === 'P' || op === 'C' || op === 'H') && (allowedMode === 'basic' || allowedMode === 'pow')) {
+      throw new Error(`現在のルールでは場合の数系 (${op}) は使用できません`);
+    }
+  }
+
+  function parseExpr() {
+    let val = parseTerm();
+    while (peek() && peek().type === 'OP' && (peek().val === '+' || peek().val === '-')) {
+      const op = consume().val;
+      const rhs = parseTerm();
+      val = (op === '+') ? (val + rhs) : (val - rhs);
+    }
+    return val;
+  }
+
+  function parseTerm() {
+    let val = parseComb();
+    while (peek() && peek().type === 'OP' && (peek().val === '*' || peek().val === '/')) {
+      const op = consume().val;
+      const rhs = parseComb();
+      if (op === '/') {
+        if (Math.abs(rhs) < 1e-12) throw new Error('0で割ることはできません');
+        val /= rhs;
+      } else {
+        val *= rhs;
+      }
+    }
+    return val;
+  }
+
+  function parseComb() {
+    let val = parsePower();
+    while (peek() && peek().type === 'OP' && (peek().val === 'P' || peek().val === 'C' || peek().val === 'H')) {
+      const op = consume().val;
+      checkOpAllowed(op);
+      const rhs = parsePower();
+      if (op === 'P') val = calcPerm(val, rhs);
+      else if (op === 'C') val = calcComb(val, rhs);
+      else val = calcHom(val, rhs);
+    }
+    return val;
+  }
+
+  function parsePower() {
+    let val = parsePrimary();
+    if (peek() && peek().type === 'OP' && (peek().val === '^' || peek().val === 'rt')) {
+      const op = consume().val;
+      checkOpAllowed(op);
+      const rhs = parsePower();
+      if (op === '^') val = safePow(val, rhs);
+      else {
+        if (Math.abs(val) < 1e-12) throw new Error('0乗根は定義されません');
+        val = safePow(rhs, 1 / val);
+      }
+    }
+    return val;
+  }
+
+  function parsePrimary() {
+    const t = peek();
+    if (!t) throw new Error('式が途中で終わっています');
+    if (t.type === 'NUM') { consume(); return t.val; }
+    if (t.type === '(') {
+      consume();
+      const val = parseExpr();
+      if (!peek() || peek().type !== ')') throw new Error('括弧が閉じていません');
+      consume();
+      return val;
+    }
+    if (t.type === 'LOG') {
+      consume();
+      checkOpAllowed('log');
+      if (!peek() || peek().type !== '(') throw new Error('log の後は (底, 真数) の形式で入力してください');
+      consume();
+      const base = parseExpr();
+      if (!peek() || peek().type !== ',') throw new Error('log の底と真数をカンマ , で区切ってください');
+      consume();
+      const arg = parseExpr();
+      if (!peek() || peek().type !== ')') throw new Error('log の閉じ括弧 ) がありません');
+      consume();
+      if (base <= 0 || Math.abs(base - 1) < 1e-12 || arg <= 0) {
+        throw new Error('log の定義域外です（底>0, 底≠1, 真数>0）');
+      }
+      return Math.log(arg) / Math.log(base);
+    }
+    throw new Error('式の構造が正しくありません（単項マイナス等は不可）');
+  }
+
+  const value = parseExpr();
+  if (pos < tokens.length) throw new Error('式の後ろに余分な記号があります');
+  if (!Number.isFinite(value)) throw new Error('計算結果が実数になりません');
+  return { value, usedNums, usedOps };
+}
+
+// ==========================================
+// 自由計算電卓用パーサー（小数・単項マイナス・Ans・全演算対応）
+// ==========================================
+let scratchAns = null;
+let scratchLastEntry = null;
+let scratchPreviewEntry = null;
+let scratchHistory = [];
+
+function tokenizeScratch(raw) {
+  const s = normalizeSymbols(raw);
+  const tokens = [];
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if ((ch >= '0' && ch <= '9') || ch === '.') {
+      let j = i;
+      let dotCount = 0;
+      while (j < s.length && ((s[j] >= '0' && s[j] <= '9') || s[j] === '.')) {
+        if (s[j] === '.') dotCount++;
+        j++;
+      }
+      const numStr = s.slice(i, j);
+      if (dotCount > 1 || numStr === '.') throw new Error(`数値の形式が正しくありません: "${numStr}"`);
+      tokens.push({ type: 'NUM', val: parseFloat(numStr) });
+      i = j;
+    } else if (s.toLowerCase().startsWith('ans', i)) {
+      tokens.push({ type: 'ANS' });
+      i += 3;
+    } else if (s.startsWith('log', i)) {
+      tokens.push({ type: 'LOG' });
+      i += 3;
+    } else if (s.startsWith('rt', i)) {
+      tokens.push({ type: 'OP', val: 'rt' });
+      i += 2;
+    } else if ('+-*/^PCH'.includes(ch)) {
+      tokens.push({ type: 'OP', val: ch });
+      i++;
+    } else if (ch === '(' || ch === ')' || ch === ',') {
+      tokens.push({ type: ch });
+      i++;
+    } else {
+      throw new Error(`使えない文字が含まれています: "${ch}"`);
+    }
+  }
+  return tokens;
+}
+
+function evaluateScratch(raw) {
+  const tokens = tokenizeScratch(raw);
+  if (tokens.length === 0) throw new Error('式を入力してください');
+
+  let pos = 0;
+  const peek = () => tokens[pos] || null;
+  const consume = () => tokens[pos++];
+
+  function parseExpr() {
+    let val = parseTerm();
+    while (peek() && peek().type === 'OP' && (peek().val === '+' || peek().val === '-')) {
+      const op = consume().val;
+      const rhs = parseTerm();
+      val = (op === '+') ? (val + rhs) : (val - rhs);
+    }
+    return val;
+  }
+
+  function parseTerm() {
+    let val = parseComb();
+    while (peek() && peek().type === 'OP' && (peek().val === '*' || peek().val === '/')) {
+      const op = consume().val;
+      const rhs = parseComb();
+      if (op === '/') {
+        if (Math.abs(rhs) < 1e-12) throw new Error('0で割ることはできません');
+        val /= rhs;
+      } else {
+        val *= rhs;
+      }
+    }
+    return val;
+  }
+
+  function parseComb() {
+    let val = parseUnary();
+    while (peek() && peek().type === 'OP' && (peek().val === 'P' || peek().val === 'C' || peek().val === 'H')) {
+      const op = consume().val;
+      const rhs = parseUnary();
+      if (op === 'P') val = calcPerm(val, rhs);
+      else if (op === 'C') val = calcComb(val, rhs);
+      else val = calcHom(val, rhs);
+    }
+    return val;
+  }
+
+  function parseUnary() {
+    if (peek() && peek().type === 'OP' && (peek().val === '+' || peek().val === '-')) {
+      const op = consume().val;
+      const v = parseUnary();
+      return op === '-' ? -v : v;
+    }
+    return parsePower();
+  }
+
+  function parsePower() {
+    let val = parsePrimary();
+    if (peek() && peek().type === 'OP' && (peek().val === '^' || peek().val === 'rt')) {
+      const op = consume().val;
+      const rhs = parseUnary();
+      if (op === '^') val = safePow(val, rhs);
+      else {
+        if (Math.abs(val) < 1e-12) throw new Error('0乗根は定義されません');
+        val = safePow(rhs, 1 / val);
+      }
+    }
+    return val;
+  }
+
+  function parsePrimary() {
+    const t = peek();
+    if (!t) throw new Error('式が途中で終わっています');
+    if (t.type === 'NUM') { consume(); return t.val; }
+    if (t.type === 'ANS') {
+      consume();
+      if (scratchAns === null) throw new Error('前回の計算結果 (Ans) がまだありません');
+      return scratchAns;
+    }
+    if (t.type === '(') {
+      consume();
+      const val = parseExpr();
+      if (!peek() || peek().type !== ')') throw new Error('括弧が閉じていません');
+      consume();
+      return val;
+    }
+    if (t.type === 'LOG') {
+      consume();
+      if (!peek() || peek().type !== '(') throw new Error('log の後は (底, 真数) の形式で入力してください');
+      consume();
+      const base = parseExpr();
+      if (!peek() || peek().type !== ',') throw new Error('log の底と真数をカンマ , で区切ってください');
+      consume();
+      const arg = parseExpr();
+      if (!peek() || peek().type !== ')') throw new Error('log の閉じ括弧 ) がありません');
+      consume();
+      if (base <= 0 || Math.abs(base - 1) < 1e-12 || arg <= 0) {
+        throw new Error('log の定義域外です（底>0, 底≠1, 真数>0）');
+      }
+      return Math.log(arg) / Math.log(base);
+    }
+    throw new Error('式の構造が正しくありません');
+  }
+
+  const value = parseExpr();
+  if (pos < tokens.length) throw new Error('式の後ろに余分な記号があります');
+  if (!Number.isFinite(value)) throw new Error('計算結果が実数になりません');
+  return value;
+}
+
+function formatScratchNum(x) {
+  if (Math.abs(x - Math.round(x)) < 1e-10) return String(Math.round(x));
+  return parseFloat(x.toPrecision(12)).toString();
+}
+
+function toSimpleFraction(x, maxDen = 1000) {
+  if (!Number.isFinite(x) || Math.abs(x - Math.round(x)) < 1e-10 || Math.abs(x) > 1e9) return null;
+  const sign = x < 0 ? -1 : 1;
+  const ax = Math.abs(x);
+  let h1 = 1, h2 = 0, k1 = 0, k2 = 1;
+  let b = ax;
+  for (let i = 0; i < 20; i++) {
+    const a = Math.floor(b);
+    const h = a * h1 + h2;
+    const k = a * k1 + k2;
+    if (k > maxDen) break;
+    h2 = h1; h1 = h;
+    k2 = k1; k1 = k;
+    if (Math.abs(ax - h1 / k1) < 1e-10) {
+      return k1 > 1 ? `${sign < 0 ? '-' : ''}${h1}/${k1}` : null;
+    }
+    const frac = b - a;
+    if (frac < 1e-12) break;
+    b = 1 / frac;
+  }
+  return null;
+}
+
+// ==========================================
+// 自由計算電卓 ＆ メモ欄 UI
+// ==========================================
+const MEMO_STORAGE_KEY = 'make10_memo_v1';
+
+function saveMemo() {
+  try {
+    localStorage.setItem(MEMO_STORAGE_KEY, document.getElementById('memo-area').value);
+  } catch {}
+}
+
+function loadMemo() {
+  try {
+    const saved = localStorage.getItem(MEMO_STORAGE_KEY);
+    if (saved !== null) document.getElementById('memo-area').value = saved;
+  } catch {}
+}
+
+function appendToMemo(text) {
+  const memo = document.getElementById('memo-area');
+  if (!text) return;
+  const needsNewline = memo.value.length > 0 && !memo.value.endsWith('\n');
+  memo.value += (needsNewline ? '\n' : '') + text;
+  memo.scrollTop = memo.scrollHeight;
+  saveMemo();
+}
+
+function setScratchDisplay(state, badge, text) {
+  const resEl = document.getElementById('scratch-result');
+  const badgeEl = document.getElementById('scratch-res-badge');
+  const valEl = document.getElementById('scratch-res-val');
+  resEl.className = state ? `scratch-result ${state}` : 'scratch-result';
+  if (badge) {
+    badgeEl.textContent = badge;
+    badgeEl.style.display = 'inline-block';
+  } else {
+    badgeEl.textContent = '';
+    badgeEl.style.display = 'none';
+  }
+  valEl.textContent = text;
+}
+
+function getActiveScratchEntry() {
+  const raw = document.getElementById('scratch-input').value.trim();
+  if (scratchPreviewEntry) return scratchPreviewEntry;
+  if (!raw && scratchLastEntry) return scratchLastEntry;
+  return null;
+}
+
+function updateMemoButtons() {
+  const hasEntry = Boolean(getActiveScratchEntry());
+  document.getElementById('memo-append-eq-btn').disabled = !hasEntry;
+  document.getElementById('memo-append-val-btn').disabled = !hasEntry;
+}
+
+function renderScratchHistory() {
+  const box = document.getElementById('scratch-history');
+  box.innerHTML = '';
+  scratchHistory.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'hist-item';
+
+    const txt = document.createElement('span');
+    txt.className = 'hist-text';
+    txt.textContent = `${item.expr} = ${item.dispText}`;
+    txt.title = `${item.expr} = ${item.dispText}`;
+
+    const btn = document.createElement('button');
+    btn.className = 'hist-btn';
+    btn.textContent = 'メモへ';
+    btn.onclick = () => appendToMemo(`${item.expr} = ${item.dispText}`);
+
+    row.appendChild(txt);
+    row.appendChild(btn);
+    box.appendChild(row);
+  });
+}
+
+function updateScratchPreview() {
+  const raw = document.getElementById('scratch-input').value.trim();
+  if (!raw) {
+    scratchPreviewEntry = null;
+    setScratchDisplay('', '', '計算結果がここに即時表示されます');
+    updateMemoButtons();
+    return;
+  }
+
+  try {
+    const val = evaluateScratch(raw);
+    const valStr = formatScratchNum(val);
+    const frac = toSimpleFraction(val);
+    const dispText = frac ? `${valStr} (${frac})` : valStr;
+
+    scratchPreviewEntry = { expr: raw, valStr, frac, dispText };
+    setScratchDisplay('preview', 'プレビュー', `= ${dispText}`);
+  } catch (err) {
+    scratchPreviewEntry = null;
+    setScratchDisplay('pending', '入力中', err.message);
+  }
+  updateMemoButtons();
+}
+
+function calcScratch() {
+  const raw = document.getElementById('scratch-input').value.trim();
+  try {
+    const val = evaluateScratch(raw);
+    scratchAns = val;
+    const valStr = formatScratchNum(val);
+    const frac = toSimpleFraction(val);
+    const dispText = frac ? `${valStr} (${frac})` : valStr;
+
+    scratchLastEntry = { expr: raw, valStr, frac, dispText };
+    scratchPreviewEntry = scratchLastEntry;
+    setScratchDisplay('ok', '確定', `= ${dispText}`);
+
+    scratchHistory.unshift(scratchLastEntry);
+    if (scratchHistory.length > 8) scratchHistory.pop();
+    renderScratchHistory();
+
+    if (document.getElementById('scratch-auto-memo').checked) {
+      appendToMemo(`${raw} = ${dispText}`);
+    }
+  } catch (err) {
+    scratchPreviewEntry = null;
+    setScratchDisplay('ng', 'エラー', err.message);
+  }
+  updateMemoButtons();
+}
+
+function buildScratchPad() {
+  const pad = document.getElementById('scratch-pad');
+  const input = document.getElementById('scratch-input');
+  pad.innerHTML = '';
+
+  const buttons = [
+    { label: 'AC', cls: 'act', cmd: 'clear' },
+    { label: 'BS', cls: 'act', cmd: 'bs' },
+    { label: '(', cls: 'op', val: '(' },
+    { label: ')', cls: 'op', val: ')' },
+    { label: ',', cls: 'op', val: ',' },
+
+    { label: 'P', cls: 'ext', val: 'P' },
+    { label: 'C', cls: 'ext', val: 'C' },
+    { label: 'H', cls: 'ext', val: 'H' },
+    { label: 'rt', cls: 'ext', val: 'rt' },
+    { label: 'log(', cls: 'ext', val: 'log(' },
+
+    { label: '7', cls: 'num', val: '7' },
+    { label: '8', cls: 'num', val: '8' },
+    { label: '9', cls: 'num', val: '9' },
+    { label: '÷', cls: 'op', val: '/' },
+    { label: '^', cls: 'ext', val: '^' },
+
+    { label: '4', cls: 'num', val: '4' },
+    { label: '5', cls: 'num', val: '5' },
+    { label: '6', cls: 'num', val: '6' },
+    { label: '×', cls: 'op', val: '*' },
+    { label: 'Ans', cls: 'ans-btn', val: 'Ans' },
+
+    { label: '1', cls: 'num', val: '1' },
+    { label: '2', cls: 'num', val: '2' },
+    { label: '3', cls: 'num', val: '3' },
+    { label: '-', cls: 'op', val: '-' },
+    { label: '+', cls: 'op', val: '+' },
+
+    { label: '0', cls: 'num span-2', val: '0' },
+    { label: '.', cls: 'num', val: '.' },
+    { label: '= 確定', cls: 'eq-btn', cmd: 'calc' }
+  ];
+
+  buttons.forEach(b => {
+    const btn = document.createElement('button');
+    btn.className = `calc-btn ${b.cls}`;
+    btn.textContent = b.label;
+    btn.onclick = () => {
+      if (b.cmd === 'clear') {
+        input.value = '';
+        input.focus();
+        updateScratchPreview();
+      } else if (b.cmd === 'bs') {
+        backspaceAtCursor(input);
+        updateScratchPreview();
+      } else if (b.cmd === 'calc') {
+        calcScratch();
+      } else {
+        insertAtCursor(input, b.val);
+        updateScratchPreview();
+      }
+    };
+    pad.appendChild(btn);
+  });
+}
+
+document.getElementById('scratch-input').addEventListener('input', updateScratchPreview);
+document.getElementById('scratch-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    calcScratch();
+  }
+});
+
+document.getElementById('memo-append-eq-btn').addEventListener('click', () => {
+  const entry = getActiveScratchEntry();
+  if (entry) appendToMemo(`${entry.expr} = ${entry.dispText}`);
+});
+
+document.getElementById('memo-append-val-btn').addEventListener('click', () => {
+  const entry = getActiveScratchEntry();
+  if (entry) appendToMemo(entry.valStr);
+});
+
+document.getElementById('memo-area').addEventListener('input', saveMemo);
+
+document.getElementById('memo-insert-prob-btn').addEventListener('click', () => {
+  if (!currentProblem) return;
+  const { p } = currentProblem;
+  appendToMemo(`--- [${p.digits.join(', ')}] -> ${p.target} ---`);
+});
+
+document.getElementById('memo-copy-btn').addEventListener('click', async () => {
+  const memo = document.getElementById('memo-area');
+  if (!memo.value) return;
+  const btn = document.getElementById('memo-copy-btn');
+  try {
+    await navigator.clipboard.writeText(memo.value);
+    btn.textContent = 'コピー済み';
+  } catch {
+    memo.select();
+    document.execCommand('copy');
+    btn.textContent = 'コピー済み';
+  }
+  setTimeout(() => { btn.textContent = 'コピー'; }, 1200);
+});
+
+document.getElementById('memo-clear-btn').addEventListener('click', () => {
+  document.getElementById('memo-area').value = '';
+  saveMemo();
+});
+
+document.getElementById('toggle-tools-btn').addEventListener('click', () => {
+  const body = document.getElementById('tools-body');
+  const collapsed = body.classList.toggle('collapsed');
+  document.getElementById('toggle-tools-btn').textContent = collapsed ? '開く' : '折りたたむ';
+});
+
+// ==========================================
+// 問題出題・判定アプリ本体
+// ==========================================
+let metaInfo = null;
+let allProblems = [];
+let filteredPool = [];
+let currentProblem = null;
+let rankedCursor = 0;
+let hintLevel = 0;
+
+function getAllowedCats(mode) {
+  if (mode === 'basic') return ['basic'];
+  if (mode === 'pow') return ['basic', 'pow'];
+  if (mode === 'comb') return ['basic', 'comb'];
+  return ['basic', 'pow', 'comb', 'both'];
+}
+
+function getAllowedLabel(mode) {
+  if (mode === 'basic') return '許可ルール: 四則のみ';
+  if (mode === 'pow') return '許可ルール: 四則 + 累乗系';
+  if (mode === 'comb') return '許可ルール: 四則 + 場合の数系';
+  return '許可ルール: 四則 + 累乗系 + 場合の数系';
+}
+
+function getReqExtLabel(req) {
+  if (req === 'basic') return '必須拡張度: 四則のみで可';
+  if (req === 'pow_only') return '必須拡張度: 累乗系が必須';
+  if (req === 'comb_only') return '必須拡張度: 場合の数系が必須';
+  if (req === 'pow_or_comb') return '必須拡張度: 累乗系 または 場合の数系が必須';
+  if (req === 'both_required') return '必須拡張度: 累乗系・場合の数系の両方が必須';
+  return req;
+}
+
+function getProblemStats(p, mode) {
+  const cats = getAllowedCats(mode);
+  const byCat = {
+    basic: cats.includes('basic') ? (p.sol_basic || []) : [],
+    pow: cats.includes('pow') ? (p.sol_pow || []) : [],
+    comb: cats.includes('comb') ? (p.sol_comb || []) : [],
+    both: cats.includes('both') ? (p.sol_both || []) : []
+  };
+  const all = [...byCat.basic, ...byCat.pow, ...byCat.comb, ...byCat.both];
+  const capped = cats.some(c => p.capped && p.capped[c]);
+  const best = all.length > 0 ? [...all].sort((a, b) => b.score - a.score)[0] : null;
+  return { byCat, all, count: all.length, capped, best };
+}
+
+function buildFilteredPool() {
+  const targetVal = document.getElementById('target-filter').value;
+  const allowedMode = document.getElementById('allowed-rule').value;
+  const maxSols = parseInt(document.getElementById('max-sols').value, 10);
+  const extFilter = document.getElementById('ext-filter').value;
+  const pickMode = document.getElementById('pick-mode').value;
+  const topPct = parseInt(document.getElementById('difficulty').value, 10);
+
+  document.getElementById('pct-group').style.display = (pickMode === 'top_random') ? 'flex' : 'none';
+
+  let list = allProblems.map(p => ({ p, stats: getProblemStats(p, allowedMode) }))
+    .filter(item => item.stats.count > 0);
+
+  if (targetVal !== 'any') {
+    const t = parseInt(targetVal, 10);
+    list = list.filter(item => item.p.target === t);
+  }
+
+  if (maxSols < 999) {
+    list = list.filter(item => !item.stats.capped && item.stats.count <= maxSols);
+  }
+
+  if (extFilter === 'ext_required') list = list.filter(item => item.p.required_ext !== 'basic');
+  else if (extFilter === 'basic_only') list = list.filter(item => item.p.required_ext === 'basic');
+  else if (extFilter !== 'any') list = list.filter(item => item.p.required_ext === extFilter);
+
+  list.sort((a, b) => (b.stats.best.score - a.stats.best.score));
+
+  if (pickMode === 'top_random' && list.length > 0) {
+    const cut = Math.max(1, Math.ceil(list.length * (topPct / 100)));
+    list = list.slice(0, cut);
+  }
+
+  filteredPool = list;
+  rankedCursor = 0;
+
+  document.getElementById('pool-info').textContent = `条件に一致する問題: ${filteredPool.length} 問`;
+  document.getElementById('generate-btn').disabled = (filteredPool.length === 0);
+}
+
+function initData(raw) {
+  if (Array.isArray(raw)) {
+    metaInfo = null;
+    allProblems = raw;
+  } else {
+    metaInfo = raw.meta || null;
+    allProblems = raw.problems || [];
+  }
+
+  const bar = document.getElementById('status-bar');
+  bar.className = 'status-bar';
+  const metaText = metaInfo
+    ? ` (T=${metaInfo.T_min}..${metaInfo.T_max}, N=${metaInfo.N}, 0=${metaInfo.include_zero ? '含む' : '含まない'})`
+    : '';
+  bar.textContent = `読み込み完了: ${allProblems.length} 問${metaText}`;
+  document.getElementById('file-loader').style.display = 'none';
+
+  const targetSel = document.getElementById('target-filter');
+  targetSel.innerHTML = '<option value="any">すべて</option>';
+  const targets = [...new Set(allProblems.map(p => p.target))].sort((a, b) => a - b);
+  targets.forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t;
+    opt.textContent = t;
+    targetSel.appendChild(opt);
+  });
+
+  buildFilteredPool();
+}
+
+async function loadFromFetch() {
+  try {
+    const res = await fetch('problems.json');
+    if (!res.ok) throw new Error('fetch failed');
+    initData(await res.json());
+  } catch (e) {
+    const bar = document.getElementById('status-bar');
+    bar.className = 'status-bar err';
+    bar.textContent = 'problems.json を自動読込できませんでした。Live Server を使うか、下のファイル選択から読み込んでください。';
+    document.getElementById('file-loader').style.display = 'block';
+  }
+}
+
+document.getElementById('json-file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      initData(JSON.parse(reader.result));
+    } catch (err) {
+      alert('JSONの解析に失敗しました: ' + err.message);
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+});
+
+function pickAndStart(fromNextBtn) {
+  if (!fromNextBtn) buildFilteredPool();
+  if (filteredPool.length === 0) return;
+
+  const pickMode = document.getElementById('pick-mode').value;
+  if (pickMode === 'ranked') {
+    currentProblem = filteredPool[rankedCursor % filteredPool.length];
+    rankedCursor++;
+  } else {
+    currentProblem = filteredPool[Math.floor(Math.random() * filteredPool.length)];
+  }
+  renderProblem();
+}
+
+function renderProblem() {
+  const { p } = currentProblem;
+  const allowedMode = document.getElementById('allowed-rule').value;
+  const hintMode = document.getElementById('hint-mode').value;
+
+  document.getElementById('settings-card').style.display = 'none';
+  document.getElementById('play-card').style.display = 'block';
+  document.getElementById('memo-insert-prob-btn').disabled = false;
+
+  document.getElementById('q-target').textContent = p.target;
+
+  const badge = document.getElementById('q-rule-badge');
+  if (hintMode === 'hide' || hintMode === 'on_hint') {
+    badge.textContent = '拡張度: 非表示';
+  } else if (hintMode === 'allowed') {
+    badge.textContent = getAllowedLabel(allowedMode);
+  } else {
+    badge.textContent = getReqExtLabel(p.required_ext);
+  }
+
+  const digitsRow = document.getElementById('q-digits');
+  digitsRow.innerHTML = '';
+  p.digits.forEach((d, idx) => {
+    const chip = document.createElement('div');
+    chip.className = 'digit-chip';
+    chip.id = `chip-${idx}`;
+    chip.textContent = d;
+    digitsRow.appendChild(chip);
+  });
+
+  document.getElementById('expr-input').value = '';
+  document.getElementById('result-box').className = 'result-box';
+  document.getElementById('result-box').textContent = '';
+  document.getElementById('hint-box').style.display = 'none';
+  document.getElementById('hint-box').innerHTML = '';
+  document.getElementById('solutions-box').style.display = 'none';
+  document.getElementById('solutions-box').innerHTML = '';
+  document.getElementById('hint-btn').disabled = false;
+  document.getElementById('hint-btn').textContent = 'ヒントを見る';
+  document.getElementById('answer-btn').textContent = '解答一覧を見る';
+  hintLevel = 0;
+
+  buildCalcPad(p.digits);
+  syncUsedDigits();
+  updateExprPreview();
+}
+
+function buildCalcPad(digits) {
+  const pad = document.getElementById('calc-pad');
+  pad.innerHTML = '';
+
+  const controls = [
+    { label: 'AC', cls: 'act', cmd: 'clear' },
+    { label: 'BS', cls: 'act', cmd: 'bs' },
+    { label: '(', cls: 'op', val: '(' },
+    { label: ')', cls: 'op', val: ')' },
+    { label: ',', cls: 'op', val: ',' },
+
+    { label: '+', cls: 'op', val: '+' },
+    { label: '-', cls: 'op', val: '-' },
+    { label: '×', cls: 'op', val: '*' },
+    { label: '÷', cls: 'op', val: '/' },
+    { label: '^', cls: 'ext', val: '^' },
+
+    { label: 'P', cls: 'ext', val: 'P' },
+    { label: 'C', cls: 'ext', val: 'C' },
+    { label: 'H', cls: 'ext', val: 'H' },
+    { label: 'rt', cls: 'ext', val: 'rt' },
+    { label: 'log(', cls: 'ext', val: 'log(' }
+  ];
+
+  const input = document.getElementById('expr-input');
+
+  controls.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = `calc-btn ${c.cls}`;
+    btn.textContent = c.label;
+    btn.onclick = () => {
+      if (c.cmd === 'clear') {
+        input.value = '';
+        input.focus();
+      } else if (c.cmd === 'bs') {
+        backspaceAtCursor(input);
+      } else {
+        insertAtCursor(input, c.val);
+      }
+      syncUsedDigits();
+      updateExprPreview();
+    };
+    pad.appendChild(btn);
+  });
+
+  digits.forEach((d, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'calc-btn num';
+    btn.id = `num-btn-${idx}`;
+    btn.textContent = d;
+    btn.onclick = () => {
+      insertAtCursor(input, String(d));
+      syncUsedDigits();
+      updateExprPreview();
+    };
+    pad.appendChild(btn);
+  });
+
+  const submit = document.createElement('button');
+  submit.className = 'calc-btn submit';
+  submit.textContent = '判定する (Enter)';
+  submit.onclick = checkAnswer;
+  pad.appendChild(submit);
+}
+
+function syncUsedDigits() {
+  if (!currentProblem) return;
+  const raw = document.getElementById('expr-input').value;
+  const numsInInput = (raw.match(/\d+/g) || []).map(x => parseInt(x, 10));
+  const counts = {};
+  numsInInput.forEach(n => counts[n] = (counts[n] || 0) + 1);
+
+  currentProblem.p.digits.forEach((d, idx) => {
+    const used = (counts[d] || 0) > 0;
+    if (used) counts[d]--;
+    const chip = document.getElementById(`chip-${idx}`);
+    const btn = document.getElementById(`num-btn-${idx}`);
+    if (chip) chip.classList.toggle('used', used);
+    if (btn) btn.disabled = used;
+  });
+}
+
+function setExprPreview(state, badge, text) {
+  const el = document.getElementById('expr-preview');
+  const badgeEl = document.getElementById('expr-preview-badge');
+  const valEl = document.getElementById('expr-preview-val');
+  el.className = state ? `expr-preview ${state}` : 'expr-preview';
+  if (badge) {
+    badgeEl.textContent = badge;
+    badgeEl.style.display = 'inline-block';
+  } else {
+    badgeEl.textContent = '';
+    badgeEl.style.display = 'none';
+  }
+  valEl.textContent = text;
+}
+
+function updateExprPreview() {
+  const enabled = document.getElementById('expr-preview-toggle').checked;
+  if (!enabled) {
+    setExprPreview('off', '', '即時表示オフ');
+    return;
+  }
+
+  const raw = document.getElementById('expr-input').value.trim();
+  if (!raw) {
+    setExprPreview('', '', '式を入力すると結果を即時表示');
+    return;
+  }
+
+  const allowedMode = document.getElementById('allowed-rule').value;
+  try {
+    const { value } = evaluateExpression(raw, allowedMode);
+    const valStr = formatScratchNum(value);
+    const frac = toSimpleFraction(value);
+    const dispText = frac ? `${valStr} (${frac})` : valStr;
+    setExprPreview('preview', 'プレビュー', `= ${dispText}`);
+  } catch (err) {
+    setExprPreview('pending', '入力中', err.message);
+  }
+}
+
+document.getElementById('expr-input').addEventListener('input', () => {
+  syncUsedDigits();
+  updateExprPreview();
+});
+document.getElementById('expr-preview-toggle').addEventListener('change', updateExprPreview);
+document.getElementById('expr-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    checkAnswer();
+  }
+});
+
+function checkAnswer() {
+  const raw = document.getElementById('expr-input').value.trim();
+  const allowedMode = document.getElementById('allowed-rule').value;
+  const { p } = currentProblem;
+  const resBox = document.getElementById('result-box');
+
+  try {
+    const { value, usedNums } = evaluateExpression(raw, allowedMode);
+    const expected = [...p.digits].sort((a, b) => a - b);
+    const actual = [...usedNums].sort((a, b) => a - b);
+
+    const match = (expected.length === actual.length) && expected.every((v, i) => v === actual[i]);
+    if (!match) {
+      resBox.className = 'result-box ng';
+      resBox.textContent = `✖ 使用した数字が問題と一致しません（入力: [${actual.join(', ')}] / 問題: [${expected.join(', ')}]）`;
+      return;
+    }
+
+    if (Math.abs(value - p.target) < 1e-9) {
+      resBox.className = 'result-box ok';
+      resBox.textContent = `⭕ 正解！ ${raw} = ${p.target}`;
+      document.getElementById('answer-btn').textContent = '別解・スコア内訳を見る';
+    } else {
+      const disp = Math.round(value * 10000) / 10000;
+      resBox.className = 'result-box ng';
+      resBox.textContent = `✖ 不正解：計算結果は ${disp} です（目標: ${p.target}）。再挑戦するかヒントを確認できます。`;
+    }
+  } catch (err) {
+    resBox.className = 'result-box ng';
+    resBox.textContent = `✖ ${err.message}`;
+  }
+}
+
+const OP_LABEL = {
+  ADD: '加算 (+)', SUB: '減算 (-)',
+  MUL_INT: '整数どうしの乗算 (*)', MUL_FRAC: '分数を含む乗算 (*)',
+  DIV_INT: '整数どうしの除算 (/)', DIV_FRAC: '分数を含む除算 (/)',
+  POW: '累乗 (^)', ROOT: '累乗根 (rt)', LOG: '対数 (log)',
+  PERM: '順列 (P)', COMB: '組合せ (C)', HOM: '重複組合せ (H)'
+};
+
+document.getElementById('hint-btn').addEventListener('click', () => {
+  const { p, stats } = currentProblem;
+  const box = document.getElementById('hint-box');
+  box.style.display = 'block';
+
+  const countStr = (arr, cap) => `${arr.length}${cap ? '+' : ''}`;
+
+  if (hintLevel === 0) {
+    let lines = [];
+    if (document.getElementById('hint-mode').value === 'on_hint') {
+      document.getElementById('q-rule-badge').textContent = getReqExtLabel(p.required_ext);
+      lines.push(`<strong>${getReqExtLabel(p.required_ext)}</strong>`);
+    }
+    lines.push(`選択中の許可ルールでの有効解法数: <strong>${stats.count}${stats.capped ? '通り以上' : '通り'}</strong>`);
+    const breakdown = [];
+    if (stats.byCat.basic.length > 0) breakdown.push(`四則のみ: ${countStr(stats.byCat.basic, p.capped.basic)}通り`);
+    if (stats.byCat.pow.length > 0) breakdown.push(`累乗系あり: ${countStr(stats.byCat.pow, p.capped.pow)}通り`);
+    if (stats.byCat.comb.length > 0) breakdown.push(`場合の数系あり: ${countStr(stats.byCat.comb, p.capped.comb)}通り`);
+    if (stats.byCat.both.length > 0) breakdown.push(`両方使用: ${countStr(stats.byCat.both, p.capped.both)}通り`);
+    lines.push(`内訳: ${breakdown.join(' / ')}`);
+
+    box.innerHTML = lines.join('<br>');
+    document.getElementById('hint-btn').textContent = 'ヒント2（最終演算を見る）';
+    hintLevel = 1;
+  } else {
+    const b = stats.best;
+    box.innerHTML += `<br>代表解法の最後に使う演算: <strong>${OP_LABEL[b.final_op] || b.final_op}</strong>`;
+    document.getElementById('hint-btn').disabled = true;
+    document.getElementById('hint-btn').textContent = 'ヒント開示済み';
+  }
+});
+
+document.getElementById('answer-btn').addEventListener('click', () => {
+  const { p, stats } = currentProblem;
+  const box = document.getElementById('solutions-box');
+  box.style.display = 'block';
+
+  const groups = [
+    { key: 'basic', label: '四則のみ' },
+    { key: 'pow', label: '累乗系を使用（^, rt, log）' },
+    { key: 'comb', label: '場合の数系を使用（P, C, H）' },
+    { key: 'both', label: '累乗系・場合の数系の両方を使用' }
+  ];
+
+  let html = '';
+  groups.forEach(g => {
+    const arr = stats.byCat[g.key];
+    if (!arr || arr.length === 0) return;
+    const cap = p.capped && p.capped[g.key] ? '+' : '';
+    html += `<div class="sol-group-title">${g.label} (${arr.length}${cap}通り)</div>`;
+    [...arr].sort((a, b) => b.score - a.score).forEach(s => {
+      const subTag = s.sub ? ' / 部分一致' : '';
+      html += `<div class="sol-item">
+        <span>${s.expr} = ${p.target}</span>
+        <span class="sol-meta">点:${s.score} (少:${s.u} 稀:${s.r} 跳:${s.j} 特:${s.sp} 拡:${s.ex} 対:${s.sy} 末:${s.pr}${s.ps ? ` 部:${s.ps}` : ''}${subTag})</span>
+      </div>`;
+    });
+  });
+
+  box.innerHTML = html;
+});
+
+document.getElementById('difficulty').addEventListener('input', (e) => {
+  document.getElementById('diff-val').textContent = `上位 ${e.target.value}%`;
+  buildFilteredPool();
+});
+
+['target-filter', 'allowed-rule', 'max-sols', 'ext-filter', 'pick-mode'].forEach(id => {
+  document.getElementById(id).addEventListener('change', () => {
+    buildFilteredPool();
+    if (id === 'allowed-rule') updateExprPreview();
+  });
+});
+
+document.getElementById('generate-btn').addEventListener('click', () => pickAndStart(false));
+document.getElementById('next-btn').addEventListener('click', () => {
+  if (document.getElementById('clear-memo-on-next').checked) {
+    document.getElementById('memo-area').value = '';
+    saveMemo();
+  }
+  pickAndStart(true);
+});
+document.getElementById('back-btn').addEventListener('click', () => {
+  document.getElementById('play-card').style.display = 'none';
+  document.getElementById('settings-card').style.display = 'block';
+});
+
+window.addEventListener('DOMContentLoaded', () => {
+  buildScratchPad();
+  loadMemo();
+  updateScratchPreview();
+  updateExprPreview();
+  loadFromFetch();
+});
+</script>
+</body>
+</html>
